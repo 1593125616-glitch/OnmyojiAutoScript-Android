@@ -31,7 +31,7 @@ data class RemoteUpdateInfo(
 
 object RuntimeUpdater {
     const val DEFAULT_MANIFEST_URL =
-        "https://github.com/kongdr418/OnmyojiAutoScript-Android/releases/latest/download/update.json"
+        "https://github.com/1593125616-glitch/OnmyojiAutoScript-Android/releases/latest/download/update.json"
     const val FALLBACK_SITE_BASE = "https://gitcode.com/kongdr418/oasa-releases/releases/download/latest"
     const val FALLBACK_MANIFEST_URL = "$FALLBACK_SITE_BASE/update.json"
     const val FALLBACK_RUNTIME_ARCHIVE_URL = "$FALLBACK_SITE_BASE/oas-runtime.zip"
@@ -239,7 +239,7 @@ object RuntimeUpdater {
         val rtNotes = json.optString("runtimeNotes", "").trim()
         val appVer = json.optString("appVersion", "").trim()
         val appCode = json.optInt("appVersionCode", 0)
-        val appUrl = json.optString("appDownloadUrl", "https://github.com/kongdr418/OnmyojiAutoScript-Android/releases/latest").trim()
+        val appUrl = json.optString("appDownloadUrl", "https://github.com/1593125616-glitch/OnmyojiAutoScript-Android/releases/latest").trim()
         val appNotes = json.optString("appNotes", "").trim()
         val hasRt = rtUrl.isNotEmpty() &&
             rtManifestUrl.isNotEmpty() &&
