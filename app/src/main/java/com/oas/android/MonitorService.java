@@ -229,6 +229,8 @@ public final class MonitorService extends Service {
         TaskEngine.requestStop();
         SilentAudioKeepAlive.stop(silentAudio);
         silentAudio = null;
+        // 走到 onDestroy 一般是正常结束或被用户停止（系统杀进程不会回调），清除恢复标记避免被看门狗“复活”
+        KeepAliveManager.recordTaskEnd(this);
         // A stop can arrive before the executor starts; do not leave an abandoned owner lock.
         if (!worker.shutdownNow().isEmpty()) { session.taskActive.set(false); session.notifyStateChanged(); }
         stopForeground(STOP_FOREGROUND_REMOVE); super.onDestroy();
