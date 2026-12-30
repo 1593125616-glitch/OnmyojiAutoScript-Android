@@ -80,7 +80,8 @@ public final class MonitorService extends Service {
         String requestedPreset = intent.getStringExtra("preset");
         String preset = requestedPreset != null ? requestedPreset
             : getSharedPreferences("MainActivity", 0).getString("activePreset", "android");
-        worker.submit(() -> execute(action, packageName, rounds, prepare, engineTask, preset));
+        final String runAction = action;
+        worker.submit(() -> execute(runAction, packageName, rounds, prepare, engineTask, preset));
         return START_STICKY;
     }
     private void execute(String action, String packageName, int rounds, boolean prepare, String engineTask, String preset) {
