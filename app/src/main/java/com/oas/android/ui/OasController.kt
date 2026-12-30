@@ -73,6 +73,8 @@ class OasController(private val activity: Activity) {
     var autoMute by mutableStateOf(preferences.getBoolean("autoMute",false)); private set
     var fpsEnabled by mutableStateOf(preferences.getBoolean("fpsEnabled",true)); private set
     var floatingBallEnabled by mutableStateOf(preferences.getBoolean("floatingBallEnabled", true)); private set
+    var autoResume by mutableStateOf(preferences.getBoolean("autoResume", true)); private set
+    var silentAudio by mutableStateOf(preferences.getBoolean("silentAudio", true)); private set
     var floatingBallVisible by mutableStateOf(com.oas.android.FloatingOverlayController.isShowing()); private set
     var overlayGranted by mutableStateOf(com.oas.android.FloatingOverlayController.canDrawOverlays(activity)); private set
     private var autoShownOverlayOnce = false
@@ -798,11 +800,24 @@ class OasController(private val activity: Activity) {
         }
     }
     fun systemOption(key: String,value: Boolean) {
-        when(key) { "keepAwake" -> keepAwake=value; "autoPanelOff" -> autoPanelOff=value; "autoMute" -> autoMute=value; "fpsEnabled" -> fpsEnabled=value; else -> return }
+        when(key) {
+            "keepAwake" -> keepAwake=value
+            "autoPanelOff" -> autoPanelOff=value
+            "autoMute" -> autoMute=value
+            "fpsEnabled" -> fpsEnabled=value
+            "autoResume" -> autoResume=value
+            "silentAudio" -> silentAudio=value
+            else -> return
+        }
         preferences.edit().putBoolean(key,value).apply()
+        if(key=="autoResume"||key=="silentAudio") return
         if(connected) systemOperation {
             session.requireBridge().configureRuntime(session.taskActive.get(),keepAwake,fpsEnabled)
         }
+    }
+    fun requestIgnoreBatteryOptimizations() = com.oas.android.KeepAliveManager.requestIgnoreBatteryOptimizations(activity)
+    fun openVendorBackgroundSettings() {
+        if(!com.oas.android.KeepAliveManager.openVendorBackgroundSettings(activity)) notify("请在系统设置里找到 OASA 的自启动 / 耗电管理")
     }
     fun frameRate(capture: Int=captureFps,preview: Int=previewFps) {
         captureFps=capture;previewFps=preview

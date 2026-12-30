@@ -31,6 +31,7 @@ public final class MonitorService extends Service {
     private final AtomicBoolean running = new AtomicBoolean();
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private DeviceSession session;
+    private SilentAudioKeepAlive silentAudio;
     @Override public void onCreate() {
         super.onCreate(); session = ((OasApp) getApplication()).session;
         getSystemService(NotificationManager.class).createNotificationChannel(
@@ -38,18 +39,40 @@ public final class MonitorService extends Service {
     }
     @Override public int onStartCommand(Intent intent, int flags, int id) {
         String action = intent == null ? "" : intent.getAction();
-        if ("stop".equals(action)) { running.set(false); TaskEngine.requestStop(); stopSelf(); return START_NOT_STICKY; }
+        // 系统把被杀掉的服务重新拉起时 Intent 可能为空：按看门狗保存的原参数恢复
+        if ((intent == null || action == null || action.isEmpty()) && KeepAliveManager.hasDesiredTask(this)) {
+            Intent restored = KeepAliveManager.restoreIntent(this);
+            if (restored != null) {
+                intent = restored;
+                action = intent.getAction();
+            }
+        }
+        if ("stop".equals(action)) {
+            running.set(false);
+            TaskEngine.requestStop();
+            KeepAliveManager.recordTaskEnd(this);
+            SilentAudioKeepAlive.stop(silentAudio);
+            silentAudio = null;
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         if (running.get()) { session.update("已有任务运行，请先停止或等待结束"); return START_NOT_STICKY; }
         Intent stop = new Intent(this, MonitorService.class).setAction("stop");
         PendingIntent stopAction = PendingIntent.getService(this, 1, stop, PendingIntent.FLAG_IMMUTABLE);
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
         startForeground(1, new Notification.Builder(this, "oas_tasks").setSmallIcon(R.drawable.ic_stat_oasa)
+            .setOngoing(true)
             .setContentTitle("OASA · 任务运行中").setContentText("点击 OASA 查看进度，随时可以停止")
             .setContentIntent(open).addAction(new Notification.Action.Builder(null, "停止", stopAction).build()).build());
         if (!ACTIONS.contains(action) || !session.taskActive.compareAndSet(false, true)) {
             session.update("任务无法启动：无效任务或上一任务仍在停止中"); stopSelf(); return START_NOT_STICKY;
         }
         running.set(true);
+        // 记录恢复参数，并启动可选的无声音乐保活
+        KeepAliveManager.recordTaskStart(this, intent);
+        if (getSharedPreferences("MainActivity", 0).getBoolean("silentAudio", true)) {
+            silentAudio = SilentAudioKeepAlive.start();
+        }
         String packageName = intent.getStringExtra("package");
         int rounds = getSharedPreferences("tasks", 0).getInt("rounds", 1);
         boolean prepare = getSharedPreferences("tasks", 0).getBoolean("prepare", false);
@@ -58,7 +81,7 @@ public final class MonitorService extends Service {
         String preset = requestedPreset != null ? requestedPreset
             : getSharedPreferences("MainActivity", 0).getString("activePreset", "android");
         worker.submit(() -> execute(action, packageName, rounds, prepare, engineTask, preset));
-        return START_NOT_STICKY;
+        return START_STICKY;
     }
     private void execute(String action, String packageName, int rounds, boolean prepare, String engineTask, String preset) {
         TaskRuntime task = null;
@@ -131,7 +154,15 @@ public final class MonitorService extends Service {
                 }
             } catch (Exception saving) { session.update(detail + "；记录保存失败：" + saving.getMessage()); }
             if (interrupted) Thread.currentThread().interrupt();
-        } finally { running.set(false); session.taskActive.set(false); session.notifyStateChanged(); stopSelf(); }
+        } finally {
+            running.set(false);
+            session.taskActive.set(false);
+            session.notifyStateChanged();
+            SilentAudioKeepAlive.stop(silentAudio);
+            silentAudio = null;
+            KeepAliveManager.recordTaskEnd(this);
+            stopSelf();
+        }
     }
     private String recognize(ScreenRecognizer recognizer) throws Exception {
         Bitmap frame = session.screenshot();
@@ -174,6 +205,8 @@ public final class MonitorService extends Service {
     @Override public void onDestroy() {
         running.set(false);
         TaskEngine.requestStop();
+        SilentAudioKeepAlive.stop(silentAudio);
+        silentAudio = null;
         // A stop can arrive before the executor starts; do not leave an abandoned owner lock.
         if (!worker.shutdownNow().isEmpty()) { session.taskActive.set(false); session.notifyStateChanged(); }
         stopForeground(STOP_FOREGROUND_REMOVE); super.onDestroy();

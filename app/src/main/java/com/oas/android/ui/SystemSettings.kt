@@ -24,9 +24,13 @@ fun SystemSettings(controller: OasController) {
     val activity = LocalActivity.current as ComponentActivity
     val lifecycle = activity.lifecycle
     var alarmAccess by remember { mutableStateOf(RuntimePowerGuard.exactAlarmsAvailable(activity)) }
+    var batteryExempt by remember { mutableStateOf(com.oas.android.KeepAliveManager.isIgnoringBatteryOptimizations(activity)) }
     DisposableEffect(lifecycle) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) alarmAccess = RuntimePowerGuard.exactAlarmsAvailable(activity)
+            if (event == Lifecycle.Event.ON_RESUME) {
+                alarmAccess = RuntimePowerGuard.exactAlarmsAvailable(activity)
+                batteryExempt = com.oas.android.KeepAliveManager.isIgnoringBatteryOptimizations(activity)
+            }
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
@@ -89,6 +93,22 @@ fun SystemSettings(controller: OasController) {
                     }
                 }
             }
+        }
+    }
+    OasSettingCard("防后台查杀（增强）") {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SystemToggle("被杀后自动恢复", "任务运行中被系统杀掉后，自动重新拉起并继续（看门狗约 10 分钟检查一次）", controller.autoResume) { controller.systemOption("autoResume", it) }
+            SystemToggle("无声音乐保活", "运行时循环播放静音，让系统把 OASA 当作媒体播放应用", controller.silentAudio) { controller.systemOption("silentAudio", it) }
+            Text(
+                if (batteryExempt) "电池优化：已忽略（白名单）" else "电池优化：未忽略，建议加入白名单",
+                style = MaterialTheme.typography.bodySmall,
+                color = if (batteryExempt) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = controller::requestIgnoreBatteryOptimizations) { Text("忽略电池优化") }
+                OutlinedButton(onClick = controller::openVendorBackgroundSettings) { Text("自启动/后台管理") }
+            }
+            Text("ColorOS 等系统建议再：最近任务里下拉 OASA 卡片加锁；手机管家允许 OASA 自启动、允许后台运行。", style = MaterialTheme.typography.bodySmall)
         }
     }
 }
