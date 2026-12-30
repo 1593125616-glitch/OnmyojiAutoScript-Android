@@ -84,7 +84,28 @@ public final class MonitorService extends Service {
         worker.submit(() -> execute(runAction, packageName, rounds, prepare, engineTask, preset));
         return START_STICKY;
     }
+    /** 进程被系统杀掉重启后，Shizuku 服务连接是异步的：先等它连上再跑任务，避免恢复第一时间就失败。 */
+    private boolean awaitBridge(long timeoutMs) {
+        if (session.bridge != null) return true;
+        long until = android.os.SystemClock.elapsedRealtime() + timeoutMs;
+        while (running.get() && session.bridge == null && android.os.SystemClock.elapsedRealtime() < until) {
+            try { session.connect(); } catch (Throwable ignored) { }
+            try { Thread.sleep(300L); } catch (InterruptedException error) { Thread.currentThread().interrupt(); return false; }
+        }
+        return session.bridge != null;
+    }
     private void execute(String action, String packageName, int rounds, boolean prepare, String engineTask, String preset) {
+        if (!awaitBridge(20000L)) {
+            android.util.Log.e("OAS", "设备服务未连接，自动恢复等待超时");
+            session.update("设备服务未连接，稍后由看门狗重试");
+            running.set(false);
+            session.taskActive.set(false);
+            session.notifyStateChanged();
+            SilentAudioKeepAlive.stop(silentAudio);
+            silentAudio = null;
+            stopSelf();
+            return;
+        }
         TaskRuntime task = null;
         long powerTimeout=action.equals("engine-schedule")?0L:7800000L;
         try (RuntimePowerGuard power=new RuntimePowerGuard(this,session,packageName,powerTimeout);
