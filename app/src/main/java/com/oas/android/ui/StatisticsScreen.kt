@@ -149,8 +149,24 @@ fun StatisticsPanel(controller: OasController) {
     val focusedSummary = sortedTasks.firstOrNull { it.taskName == focusedTask }
     val focusedRuns = remember(focusedSummary) { focusedSummary?.runs.orEmpty().reversed() }
 
+    // 统计日志里的任务名常是日志大写形式（如 DAILYTRIFLES），标签键是 DailyTrifles；这里做大小写无关匹配
+    val normalizedLabels = remember(controller.labels) {
+        val map = HashMap<String, String>()
+        val keys = controller.labels.keys()
+        while(keys.hasNext()) {
+            val key = keys.next()
+            val value = controller.labels.optString(key, "")
+            if(value.isNotBlank()) {
+                map[key] = value
+                map.putIfAbsent(key.replace(" ", "").uppercase(java.util.Locale.ROOT), value)
+            }
+        }
+        map
+    }
     fun labelOf(name: String): String =
-        controller.labels.optString(name, name).takeIf { it.isNotBlank() } ?: name
+        normalizedLabels[name]
+            ?: normalizedLabels[name.replace(" ", "").uppercase(java.util.Locale.ROOT)]
+            ?: name
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
