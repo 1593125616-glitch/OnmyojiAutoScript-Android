@@ -1,6 +1,6 @@
 """Mobile fallback labels when the desktop's generated translation cache is absent."""
 TITLES={
-    'AbyssShadows':'狭间暗域','ActivityShikigami':'式神活动','AreaBoss':'地域鬼王',
+    'AbyssShadows':'狭间暗域','ActivityCommon':'活动爬塔','ActivityShikigami':'式神活动','AreaBoss':'地域鬼王',
     'AutoCheckinBigGod':'大神签到','AutoStory':'剧情助手','BondlingFairyland':'契灵之境',
     'BorrowShikigami':'借用式神','Chess':'百鬼棋局','CollectiveMissions':'集体任务',
     'CustomTask':'自定义任务','DailyTrifles':'日常事务','Delegation':'式神委派',
