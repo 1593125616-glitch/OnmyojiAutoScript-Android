@@ -9,8 +9,8 @@ android {
         applicationId = "com.oas.android"
         minSdk = 28
         targetSdk = 35
-        versionCode = 39
-        versionName = "1.0.29"
+        versionCode = 40
+        versionName = "1.0.30"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
     signingConfigs {
