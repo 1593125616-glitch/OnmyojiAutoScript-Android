@@ -824,6 +824,12 @@ def run(name,host=None,preset=None):
         if trace_count%32==0:check()
         return trace
     try:
+        # 自动补屏：手动运行任务时若虚拟屏已随进程消失，这里自动重建，无需先点“保存并打开虚拟屏幕”
+        if host is not None and hasattr(host,'ensureDisplay'):
+            try:
+                host.ensureDisplay()
+            except Exception as error:
+                host.log('任务开始时自动确保后台虚拟屏失败：'+str(error))
         with _config_lock:
             settings=config();settings.task=types.SimpleNamespace(command=name)
             settings.model.script.device.package_name=str(_host.gamePackage())
@@ -889,6 +895,12 @@ def schedule(host,preset=None):
         _host=host
         _activate_preset_locked(preset)
         _schedule_active=True
+    # 自动补屏：调度器启动时若没有虚拟屏就自动创建
+    if host is not None and hasattr(host,'ensureDisplay'):
+        try:
+            host.ensureDisplay()
+        except Exception as error:
+            host.log('调度启动时自动确保后台虚拟屏失败：'+str(error))
     try:
         return _schedule(host)
     finally:
@@ -947,9 +959,15 @@ def _schedule(host):
                 _wait_idle(host,delay);continue
             candidate=namespace['_hoard_next_task'](hoarding,pending[0],datetime.now())
             if candidate.next_run>datetime.now():_wait_idle(host,(candidate.next_run-datetime.now()).total_seconds());continue
-            if display_released and hasattr(host,'ensureDisplay'):
-                host.log('计划任务到点，自动重建后台虚拟屏')
-                host.ensureDisplay();display_released=False;_wait_schedule(0.8)
+            if hasattr(host,'ensureDisplay'):
+                released=display_released
+                try:
+                    host.ensureDisplay()
+                except Exception as error:
+                    host.log('计划任务开始时自动确保后台虚拟屏失败：'+str(error))
+                if released:
+                    host.log('计划任务到点，自动重建后台虚拟屏')
+                    display_released=False;_wait_schedule(0.8)
             if game_closed:game_closed=False
             if not host.isRunning() or _stop_event.is_set():break
             idle_since=None;idle_prepared=False;wait_message=None;started=time.monotonic()
